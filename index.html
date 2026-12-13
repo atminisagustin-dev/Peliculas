@@ -28,7 +28,7 @@ dialog::backdrop{background:#000b}
 </style></head><body>
 <h1>My Film Shelf</h1>
 <div class="dim" id="status"></div>
-<div class="row" id="tabs"><button data-t="all" class="on">All</button><button data-t="want">Want to see</button><button data-t="seen">Seen</button></div>
+<div class="row" id="tabs"><button data-t="all" class="on">All</button><button data-t="want">Want to see</button><button data-t="seen">Seen</button><button data-t="fav">♥ Favourites</button></div>
 <div class="row"><input id="q" type="search" placeholder="Search your titles"></div>
 <div class="row"><select id="genre"></select><select id="dec"></select></div>
 <div class="row"><input id="dir" list="dirs" placeholder="Director"><input id="act" list="acts" placeholder="Actor"></div>
@@ -36,6 +36,7 @@ dialog::backdrop{background:#000b}
 <div class="row"><select id="sort"><option value="t">Title A–Z</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="r">My rating</option><option value="len">Shortest first</option></select><button id="clear">Clear filters</button></div>
 <div class="row"><button id="add">Add film</button><button id="exp">Back up</button><button id="imp">Restore</button><button id="keyb">TMDB key</button></div>
 <input type="file" id="file" accept=".json" hidden>
+<div class="row"><button id="pick" class="on">What should I watch?</button></div>
 <div id="grid"></div>
 <p class="dim">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data by JustWatch.</p>
 <dialog id="dlg"></dialog>
@@ -65,13 +66,13 @@ async function load(f){
  if(!f.id){const m=await find(f);if(!m)return;f.id=m.id}
  const d=await api('/movie/'+f.id,{append_to_response:'credits,watch/providers'});
  const w=d['watch/providers']?.results?.AR||{},names=a=>[...new Set((a||[]).map(x=>x.provider_name))];
- f.d={t:d.title,y:yr(d),len:d.runtime,img:d.poster_path,g:d.genres.slice(0,3).map(x=>x.name),dir:d.credits.crew.filter(c=>c.job=='Director').map(c=>c.name),cast:d.credits.cast.slice(0,6).map(c=>c.name),
+ f.d={o:d.overview||'',t:d.title,y:yr(d),len:d.runtime,img:d.poster_path,g:d.genres.slice(0,3).map(x=>x.name),dir:d.credits.crew.filter(c=>c.job=='Director').map(c=>c.name),cast:d.credits.cast.slice(0,6).map(c=>c.name),
   st:names([...(w.flatrate||[]),...(w.free||[]),...(w.ads||[])]),rent:names([...(w.rent||[]),...(w.buy||[])]),link:w.link,at:Date.now()}}
 let busy=false;
 async function loadAll(){
  if(!key){$('status').textContent='Tap “TMDB key” to load posters and film details.';return}
  if(busy)return;busy=true;
- const todo=films.filter(f=>!f.d);let n=0,fail=0;
+ const todo=films.filter(f=>!f.d||f.d.o==null);let n=0,fail=0;
  const worker=async()=>{while(todo.length){const f=todo.shift();try{await load(f);if(!f.d)fail++}catch(e){fail++;if(e.message=='401'){todo.length=0;$('status').textContent='TMDB rejected that key. Check it and try again.';busy=false;return}}
   if(++n%20==0){save();draw();$('status').textContent=`Loading films: ${n} done`}}};
  await Promise.all([1,2,3,4,5].map(worker));
@@ -86,30 +87,42 @@ function options(){
  $('dirs').innerHTML=uniq(all.flatMap(d=>d.dir)).map(x=>`<option value="${esc(x)}">`).join('');
  $('acts').innerHTML=uniq(all.flatMap(d=>d.cast)).map(x=>`<option value="${esc(x)}">`).join('')}
 const poster=d=>`<div class="p">${esc(d.t)}${d.img?`<img loading="lazy" alt="" src="${IMG}w342${d.img}">`:''}</div>`;
-function draw(){
+function matches(t){
  const has=(a,v)=>!v||a.some(x=>x.toLowerCase().includes(v.toLowerCase()));
- const g=$('genre').value,dc=$('dec').value,s=$('sort').value;
- const list=films.map((f,i)=>({f,i,d:info(f)})).filter(({f,d})=>(tab=='all'||(tab=='seen')==!!f.seen)&&has([d.t,f.t],$('q').value)&&(!g||d.g.includes(g))&&(!dc||Math.floor(d.y/10)*10==dc)&&has(d.dir,$('dir').value)&&has(d.cast,$('act').value));
+ const g=$('genre').value,dc=$('dec').value;
+ return films.map((f,i)=>({f,i,d:info(f)})).filter(({f,d})=>(t=='all'||(t=='fav'?f.fav:(t=='seen')==!!f.seen))&&has([d.t,f.t],$('q').value)&&(!g||d.g.includes(g))&&(!dc||Math.floor(d.y/10)*10==dc)&&has(d.dir,$('dir').value)&&has(d.cast,$('act').value))}
+function draw(){
+ const list=matches(tab),s=$('sort').value;
  list.sort((a,b)=>(s=='new'?b.d.y-a.d.y:s=='old'?a.d.y-b.d.y:s=='r'?(b.f.r||0)-(a.f.r||0):s=='len'?(a.d.len||999)-(b.d.len||999):0)||a.d.t.localeCompare(b.d.t));
- $('grid').innerHTML=list.map(({f,i,d})=>`<button class="f" data-i="${i}">${poster(d)}<small>${d.y||''} ${f.seen?'<i>Seen</i>':''} ${f.r?`<b>★${f.r}</b>`:''}</small></button>`).join('')||'<p>No films match. Try clearing the filters.</p>';
+ $('grid').innerHTML=list.map(({f,i,d})=>`<button class="f" data-i="${i}">${poster(d)}<small>${d.y||''} ${f.fav?'<span style="color:#ff6b81">♥</span>':''} ${f.seen?'<i>Seen</i>':''} ${f.r?`<b>★${f.r}</b>`:''}</small></button>`).join('')||'<p>No films match. Try clearing the filters.</p>';
  if(!busy&&key)$('status').textContent=`${list.length} of ${films.length} films`}
-function open_(i){
+let shown,last;
+function pick(){
+ let l=matches('want');if(l.length>1)l=l.filter(x=>x.f!==last);
+ if(!l.length){$('dlg').innerHTML='<p>No unseen films match your filters.</p><button onclick="this.closest(\'dialog\').close()">Close</button>';$('dlg').showModal();return}
+ const x=l[Math.floor(Math.random()*l.length)];last=x.f;open_(x.i,true);$('dlg').scrollTop=0}
+function open_(i,picked){
+ shown=films[i];
  const f=films[i],d=info(f),D=$('dlg');
  D.innerHTML=`<div class="row"><div style="max-width:120px">${poster(d)}</div><div><h2>${esc(d.t)}</h2><div class="dim">${d.y}${d.len?`, ${Math.floor(d.len/60)}h ${d.len%60}m`:''}</div>${d.g.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></div>
  ${f.t=='Dark City'?'<p class="dim">Your note: watch the director’s cut.</p>':''}
+ ${d.o?`<p>${esc(d.o)}</p>`:''}
  <p><b>Director:</b> ${esc(d.dir.join(', ')||'—')}<br><b>Cast:</b> ${esc(d.cast.join(', ')||'—')}</p>
  <p><b>Streaming in Argentina:</b> ${esc(d.st.join(', ')||'none listed')}<br><span class="dim">Rent or buy: ${esc(d.rent.join(', ')||'none listed')}${d.at?`. Checked ${new Date(d.at).toLocaleDateString('en-GB')}`:''}</span>${d.link?`<br><a href="${esc(d.link)}" target="_blank" rel="noopener">Open watch options</a>`:''}</p>
- <div class="row"><button id="sn" class="${f.seen?'on':''}">${f.seen?'Seen':'Mark as seen'}</button></div>
+ <div class="row"><button id="sn" class="${f.seen?'on':''}">${f.seen?'Seen':'Mark as seen'}</button><button id="fav" style="color:#ff6b81" aria-pressed="${!!f.fav}">${f.fav?'♥ Favourite':'♡ Add to favourites'}</button></div>
  ${f.seen?`<div class="stars">${[1,2,3,4,5].map(n=>`<div class="s"><span style="width:${Math.max(0,Math.min(1,(f.r||0)-n+1))*100}%">★</span><button data-r="${n-.5}" style="left:0" aria-label="${n-.5} stars"></button><button data-r="${n}" style="left:50%" aria-label="${n} stars"></button></div>`).join('')}</div><div class="dim">${f.r?f.r+' stars. Tap again to remove.':'Tap the left half of a star for a half point.'}</div>`:''}
+ ${picked?'<div class="row"><button id="again" class="on">Pick another</button></div>':''}
  <div class="row"><button id="fix">Wrong film?</button><button id="del">Remove</button><button id="x">Close</button></div>`;
- const upd=()=>{save();draw();open_(i)};
+ const upd=()=>{save();draw();open_(i,picked)};
+ $('fav').onclick=()=>{f.fav=!f.fav;upd()};
  $('sn').onclick=()=>{f.seen=!f.seen;if(!f.seen)delete f.r;upd()};
  D.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{f.r=f.r==+b.dataset.r?0:+b.dataset.r;upd()});
  $('x').onclick=()=>D.close();
+ if(picked)$('again').onclick=pick;
  $('fix').onclick=()=>search(i,d.t);
- let sure=false;$('del').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap to confirm';return}films.splice(i,1);save();draw();D.close()};
+ let sure=false;$('del').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap to confirm';return}films.splice(i,1);save();options();draw();D.close()};
  if(!D.open)D.showModal();
- if(key&&f.d&&Date.now()-f.d.at>6048e5)load(f).then(()=>{save();if(D.open)open_(i)}).catch(()=>{})}
+ if(key&&f.d&&Date.now()-f.d.at>6048e5)load(f).then(()=>{save();if(D.open&&shown===f)open_(i,picked)}).catch(()=>{})}
 function search(i,q=''){
  const D=$('dlg');
  D.innerHTML=`<h2>${i==null?'Add a film':'Pick the right film'}</h2><div class="row"><input id="sq" value="${esc(q)}" placeholder="Film title"><button id="go" style="flex:0">Search</button></div><div id="res"></div><div class="row"><button id="x">Close</button></div>`;
@@ -129,6 +142,7 @@ $('grid').onclick=e=>{const b=e.target.closest('.f');if(b)open_(+b.dataset.i)};
 $('tabs').onclick=e=>{if(!e.target.dataset.t)return;tab=e.target.dataset.t;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b==e.target));draw()};
 ['q','dir','act','genre','dec','sort'].forEach(id=>$(id).oninput=draw);
 $('clear').onclick=()=>{['q','dir','act','genre','dec'].forEach(id=>$(id).value='');draw()};
+$('pick').onclick=pick;
 $('add').onclick=()=>search(null);
 $('keyb').onclick=()=>{const D=$('dlg');D.innerHTML=`<h2>Your TMDB key</h2><p>Create a free account at themoviedb.org, then go to Settings, API. Paste the API key here. It stays on this phone.</p><div class="row"><input id="k" value="${esc(key)}"></div><div class="row"><button id="ok" class="on">Save key</button><button id="x">Close</button></div>`;
  $('ok').onclick=()=>{key=$('k').value.trim();put('tmdbKey',key);D.close();loadAll()};$('x').onclick=()=>D.close();D.showModal()};
