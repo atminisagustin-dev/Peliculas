@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#171c26">
+<title>My Film Shelf</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#171c26;--card:#222a38;--ink:#eef0f4;--dim:#9aa5b8;--gold:#f2b441;--seen:#5fc6a8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif;padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 30px)}
+h1{font-size:30px;font-weight:800;margin:16px 0 8px}h2{margin:8px 0}
+button,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid #38445a;border-radius:8px;padding:9px 11px;min-width:0}
+button.on{background:var(--gold);color:#171c26;border-color:var(--gold)}
+.row{display:flex;gap:8px;margin:8px 0;flex-wrap:wrap}.row>*{flex:1}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:12px 8px}
+.f{cursor:pointer;background:none;border:0;padding:0;text-align:left}
+.p{aspect-ratio:2/3;border-radius:6px;background:var(--card) center/cover;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;overflow:hidden;position:relative}
+.p img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.f small{display:block;color:var(--dim);margin-top:2px}.f small b{color:var(--gold)}.f small i{color:var(--seen);font-style:normal}
+dialog{background:var(--bg);color:var(--ink);border:1px solid #38445a;border-radius:14px;width:min(94vw,480px);max-height:90vh;padding:16px}
+dialog::backdrop{background:#000b}
+.stars{display:flex;font-size:44px;line-height:1;margin:6px 0}
+.s{position:relative;color:#465269}.s::before{content:'★'}
+.s span{position:absolute;left:0;top:0;overflow:hidden;color:var(--gold)}
+.s button{position:absolute;top:0;width:50%;height:100%;opacity:0;padding:0}
+.dim{color:var(--dim)}a{color:var(--gold)}
+.chip{display:inline-block;background:var(--card);border-radius:20px;padding:3px 10px;margin:0 4px 4px 0}
+</style></head><body>
+<h1>My Film Shelf</h1>
+<div class="dim" id="status"></div>
+<div class="row" id="tabs"><button data-t="all" class="on">All</button><button data-t="want">Want to see</button><button data-t="seen">Seen</button></div>
+<div class="row"><input id="q" type="search" placeholder="Search your titles"></div>
+<div class="row"><select id="genre"></select><select id="dec"></select></div>
+<div class="row"><input id="dir" list="dirs" placeholder="Director"><input id="act" list="acts" placeholder="Actor"></div>
+<datalist id="dirs"></datalist><datalist id="acts"></datalist>
+<div class="row"><select id="sort"><option value="t">Title A–Z</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="r">My rating</option><option value="len">Shortest first</option></select><button id="clear">Clear filters</button></div>
+<div class="row"><button id="add">Add film</button><button id="exp">Back up</button><button id="imp">Restore</button><button id="keyb">TMDB key</button></div>
+<input type="file" id="file" accept=".json" hidden>
+<div id="grid"></div>
+<p class="dim">This product uses the TMDB API but is not endorsed or certified by TMDB. Streaming data by JustWatch.</p>
+<dialog id="dlg"></dialog>
+<script>
+const SEED=`The Godfather|1972;The Godfather Part II|1974;The Godfather Part III|1990;Scarface|1983;Star Wars|1977;The Empire Strikes Back|1980;Return of the Jedi|1983;Star Wars: Episode I - The Phantom Menace|1999;Star Wars: Episode II - Attack of the Clones|2002;Star Wars: Episode III - Revenge of the Sith|2005;Star Wars: The Force Awakens|2015;Star Wars: The Last Jedi|2017;Star Wars: The Rise of Skywalker|2019;City of God|2002;2001: A Space Odyssey|1968;Alien|1979;Minority Report|2002;Children of Men|2006;Project Hail Mary|2026;Schindler's List|1993;Before Sunrise|1995;Before Sunset|2004;Before Midnight|2013;Shutter Island|2010;Misery|1990;12 Angry Men|1957;Anchorman: The Legend of Ron Burgundy|2004;Airplane!|1980;Ferris Bueller's Day Off|1986;The Handmaiden|2016;Crazy, Stupid, Love.|2011;Gone Baby Gone|2007;Atonement|2007;Mystic River|2003;Mulholland Drive|2001;Looper|2012;Audition|1999;Identity|2003;The Invisible Guest|2016;Forgotten|2017;Nightcrawler|2014;Primal Fear|1996;12 Monkeys|1995;Source Code|2011;The Fountain|2006;Pi|1998;The Fourth Kind|2009;Apocalypse Now|1979;Chinatown|1974;There Will Be Blood|2007;Frailty|2001;The Machinist|2004;Jacob's Ladder|1990;Stay|2005;Waking Life|2001;A Scanner Darkly|2006;Paprika|2006;Synecdoche, New York|2008;The Endless|2017;Dark City|1998;The Thirteenth Floor|1999;eXistenZ|1999;Heat|1995;No Way Out|1987;The Crying Game|1992;Sorry to Bother You|2018;Dead Again|1991;The Departed|2006;Sleepaway Camp|1983;Saltburn|2023;The Lobster|2015;Bugonia|2025;The Killing of a Sacred Deer|2017;Stalker|1979;Big Fish|2003;Beau Is Afraid|2023;Hot Fuzz|2007;Arlington Road|1999;The Wailing|2016;Creep|2004;Adaptation.|2002;I'm Thinking of Ending Things|2020;Anomalisa|2015;Gattaca|1997;Upstream Color|2013;The Invitation|2015;The Spanish Prisoner|1997;Brazil|1985;Under the Silver Lake|2018;Vivarium|2019;Pan's Labyrinth|2006;Nocturnal Animals|2016;Relay|2025;It's What's Inside|2024;Fresh|2022;Climax|2018;Triangle of Sadness|2022;Videodrome|1983;The Holy Mountain|1973;The Life of Chuck|2025;Enter the Void|2009;Magnolia|1999;Melancholia|2011;mother!|2017;They Cloned Tyrone|2023;Falling Down|1993;The Talented Mr. Ripley|1999;Angel Heart|1987;Some Like It Hot|1959;Barbarian|2022;The Place Beyond the Pines|2012;Eraserhead|1977;El Topo|1970;Inland Empire|2006;Brick|2005;Shaun of the Dead|2004;The House That Jack Built|2018;Antichrist|2009;Dancer in the Dark|2000;I Saw the Devil|2010;Threads|1984;American History X|1998;Visitor Q|2001;Tideland|2005;Blue Velvet|1986;The Game|1997;Predestination|2014;Tenet|2020;Inception|2010;Memento|2000;Vertigo|1958;Coherence|2013;Circle|2015;Time Lapse|2014;Donnie Darko|2001;Timecrimes|2007;Triangle|2009;Moon|2009;Deja Vu|2006;A Perfect Getaway|2009;Eternal Sunshine of the Spotless Mind|2004;Her|2013;The Truman Show|1998;The Wave|2019;Enemy|2013;Rosemary's Baby|1968;Eyes Wide Shut|1999;The Usual Suspects|1995;Fight Club|1999;Se7en|1995;Mr. Nobody|2009;Old|2021;Signs|2002;The Sixth Sense|1999;Notting Hill|1999;About Time|2013;Horse Girl|2020;Vanilla Sky|2001;Primer|2004;Interstellar|2014;The Martian|2015;Oppenheimer|2023;Parasite|2019;Everything Everywhere All at Once|2022;Incendies|2010;Latency|2024;Midsommar|2019;Hereditary|2018;The Butterfly Effect|2004;The Exorcism of Emily Rose|2005;What Dreams May Come|1998;The Invisible Man|2020;Beyond the Black Rainbow|2010;Blade Runner|1982;Arrival|2016;Annihilation|2018;Gone Girl|2014;The Empty Man|2020;Lost Highway|1997;Get Out|2017;Zodiac|2007;In the Mouth of Madness|1995;Altered States|1980;Pandorum|2009;The Prestige|2006;Ex Machina|2015;We Are Still Here|2015;The Witch|2015;The Others|2001;Psycho|1960;No Country for Old Men|2007;Dogtooth|2009;Fear and Loathing in Las Vegas|1998;The Secret in Their Eyes|2009;The Naked Gun: From the Files of Police Squad!|1988;The Naked Gun 2½: The Smell of Fear|1991;Naked Gun 33⅓: The Final Insult|1994;Saw|2004;The Cabin in the Woods|2012;The Sting|1973;Spoorloos|1988;Martyrs|2008;The Descent|2005;Host|2020;Sinners|2025;Weapons|2025;It|2017;The Ring|2002;Ringu|1998;The Babadook|2014;When Evil Lurks|2023;The Thing|1982;Sinister|2012;Requiem for a Dream|2000;Tusk|2014;The Strangers|2008;Uncut Gems|2019;Hell House LLC|2015;[REC]|2007;The Blair Witch Project|1999;Lake Mungo|2008;The Autopsy of Jane Doe|2016;Funny Games|1997;Funny Games|2007;Hush|2016;Mama|2013;Pet Sematary|1989;Pet Sematary|2019;It Follows|2015;The Silence of the Lambs|1991;In Bruges|2008;The Strange Thing About the Johnsons|2011;Hard Candy|2005;Green Room|2016;Men|2022;Suspiria|2018;Titane|2021;The Matrix|1999;Blue Ruin|2013;Inglourious Basterds|2009;Pulp Fiction|1994;Django Unchained|2012;The Hateful Eight|2015;Once Upon a Time... in Hollywood|2019;Kill Bill: Vol. 1|2003;Kill Bill: Vol. 2|2004;Cloud Atlas|2012;Under the Skin|2013;The Serpent and the Rainbow|1988;Time Trap|2018;Skinamarink|2022;Cure|1997;The Lighthouse|2019;Natural Born Killers|1994;Late Night with the Devil|2023;The Shining|1980;Infinity Pool|2023;Mandy|2018;A Tale of Two Sisters|2003;Heathers|1989;Jawbreaker|1999;Bone Tomahawk|2015;Jojo Rabbit|2019;The Banshees of Inisherin|2022;Million Dollar Baby|2004;Very Bad Things|1998;Dead Poets Society|1989;The Grudge|2004;Ju-on: The Grudge|2002;The Skeleton Key|2005;The Poughkeepsie Tapes|2007;As Above, So Below|2014;Train to Busan|2016;Don't Look Now|1973;The Orphanage|2007;We Need to Talk About Kevin|2011;A Clockwork Orange|1971;Irreversible|2002;Boys Don't Cry|1999;Trainspotting|1996;The Hills Have Eyes|2006;Jaws|1975;Poltergeist|1982;12 Years a Slave|2013;The Green Mile|1999;Precious|2009;The Shawshank Redemption|1994;Whiplash|2014;O Brother, Where Art Thou?|2000;The Hunt|2012;Taxi Driver|1976;Casino|1995;The Deer Hunter|1978`;
+const $=id=>document.getElementById(id),API='https://api.themoviedb.org/3',IMG='https://image.tmdb.org/t/p/';
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,v)}catch{$('status').textContent='Could not save on this phone. Use Back up.'}};
+let films,key=get('tmdbKey')||'',tab='all';
+try{films=JSON.parse(get('films'))}catch{}
+if(!films)films=SEED.split(';').map(x=>{const[t,y]=x.split('|');return{t,y:+y}});
+const save=()=>put('films',JSON.stringify(films));
+async function api(path,p={}){
+ const u=new URL(API+path),h={};Object.entries(p).forEach(([k,v])=>u.searchParams.set(k,v));
+ key.startsWith('eyJ')?h.Authorization='Bearer '+key:u.searchParams.set('api_key',key);
+ const r=await fetch(u,{headers:h});
+ if(r.status==429){await new Promise(s=>setTimeout(s,2000));return api(path,p)}
+ if(!r.ok)throw Error(r.status);return r.json()}
+const norm=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const yr=m=>+(m.release_date||'').slice(0,4);
+async function find(f){
+ const best=l=>{const near=l.filter(m=>Math.abs(yr(m)-f.y)<=1);return near.find(m=>norm(m.title)==norm(f.t)||norm(m.original_title)==norm(f.t))||near[0]};
+ let m=best((await api('/search/movie',{query:f.t,primary_release_year:f.y})).results);
+ return m||best((await api('/search/movie',{query:f.t})).results)}
+async function load(f){
+ if(!f.id){const m=await find(f);if(!m)return;f.id=m.id}
+ const d=await api('/movie/'+f.id,{append_to_response:'credits,watch/providers'});
+ const w=d['watch/providers']?.results?.AR||{},names=a=>[...new Set((a||[]).map(x=>x.provider_name))];
+ f.d={t:d.title,y:yr(d),len:d.runtime,img:d.poster_path,g:d.genres.slice(0,3).map(x=>x.name),dir:d.credits.crew.filter(c=>c.job=='Director').map(c=>c.name),cast:d.credits.cast.slice(0,6).map(c=>c.name),
+  st:names([...(w.flatrate||[]),...(w.free||[]),...(w.ads||[])]),rent:names([...(w.rent||[]),...(w.buy||[])]),link:w.link,at:Date.now()}}
+let busy=false;
+async function loadAll(){
+ if(!key){$('status').textContent='Tap “TMDB key” to load posters and film details.';return}
+ if(busy)return;busy=true;
+ const todo=films.filter(f=>!f.d);let n=0,fail=0;
+ const worker=async()=>{while(todo.length){const f=todo.shift();try{await load(f);if(!f.d)fail++}catch(e){fail++;if(e.message=='401'){todo.length=0;$('status').textContent='TMDB rejected that key. Check it and try again.';busy=false;return}}
+  if(++n%20==0){save();draw();$('status').textContent=`Loading films: ${n} done`}}};
+ await Promise.all([1,2,3,4,5].map(worker));
+ if(!busy)return;busy=false;save();options();draw();
+ if(fail)$('status').textContent=`${fail} films didn’t load. Reopen the app to retry, or tap one to fix it.`}
+const info=f=>f.d||{t:f.t,y:f.y,g:[],dir:[],cast:[],st:[],rent:[]};
+function options(){
+ const all=films.map(info),uniq=a=>[...new Set(a)].sort();
+ const fill=(el,label,a,fmt=x=>x)=>{const v=el.value;el.innerHTML=`<option value="">${label}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(fmt(x))}</option>`).join('');el.value=v};
+ fill($('genre'),'All genres',uniq(all.flatMap(d=>d.g)));
+ fill($('dec'),'All years',uniq(all.map(d=>Math.floor(d.y/10)*10)),x=>x+'s');
+ $('dirs').innerHTML=uniq(all.flatMap(d=>d.dir)).map(x=>`<option value="${esc(x)}">`).join('');
+ $('acts').innerHTML=uniq(all.flatMap(d=>d.cast)).map(x=>`<option value="${esc(x)}">`).join('')}
+const poster=d=>`<div class="p">${esc(d.t)}${d.img?`<img loading="lazy" alt="" src="${IMG}w342${d.img}">`:''}</div>`;
+function draw(){
+ const has=(a,v)=>!v||a.some(x=>x.toLowerCase().includes(v.toLowerCase()));
+ const g=$('genre').value,dc=$('dec').value,s=$('sort').value;
+ const list=films.map((f,i)=>({f,i,d:info(f)})).filter(({f,d})=>(tab=='all'||(tab=='seen')==!!f.seen)&&has([d.t,f.t],$('q').value)&&(!g||d.g.includes(g))&&(!dc||Math.floor(d.y/10)*10==dc)&&has(d.dir,$('dir').value)&&has(d.cast,$('act').value));
+ list.sort((a,b)=>(s=='new'?b.d.y-a.d.y:s=='old'?a.d.y-b.d.y:s=='r'?(b.f.r||0)-(a.f.r||0):s=='len'?(a.d.len||999)-(b.d.len||999):0)||a.d.t.localeCompare(b.d.t));
+ $('grid').innerHTML=list.map(({f,i,d})=>`<button class="f" data-i="${i}">${poster(d)}<small>${d.y||''} ${f.seen?'<i>Seen</i>':''} ${f.r?`<b>★${f.r}</b>`:''}</small></button>`).join('')||'<p>No films match. Try clearing the filters.</p>';
+ if(!busy&&key)$('status').textContent=`${list.length} of ${films.length} films`}
+function open_(i){
+ const f=films[i],d=info(f),D=$('dlg');
+ D.innerHTML=`<div class="row"><div style="max-width:120px">${poster(d)}</div><div><h2>${esc(d.t)}</h2><div class="dim">${d.y}${d.len?`, ${Math.floor(d.len/60)}h ${d.len%60}m`:''}</div>${d.g.map(x=>`<span class="chip">${esc(x)}</span>`).join('')}</div></div>
+ ${f.t=='Dark City'?'<p class="dim">Your note: watch the director’s cut.</p>':''}
+ <p><b>Director:</b> ${esc(d.dir.join(', ')||'—')}<br><b>Cast:</b> ${esc(d.cast.join(', ')||'—')}</p>
+ <p><b>Streaming in Argentina:</b> ${esc(d.st.join(', ')||'none listed')}<br><span class="dim">Rent or buy: ${esc(d.rent.join(', ')||'none listed')}${d.at?`. Checked ${new Date(d.at).toLocaleDateString('en-GB')}`:''}</span>${d.link?`<br><a href="${esc(d.link)}" target="_blank" rel="noopener">Open watch options</a>`:''}</p>
+ <div class="row"><button id="sn" class="${f.seen?'on':''}">${f.seen?'Seen':'Mark as seen'}</button></div>
+ ${f.seen?`<div class="stars">${[1,2,3,4,5].map(n=>`<div class="s"><span style="width:${Math.max(0,Math.min(1,(f.r||0)-n+1))*100}%">★</span><button data-r="${n-.5}" style="left:0" aria-label="${n-.5} stars"></button><button data-r="${n}" style="left:50%" aria-label="${n} stars"></button></div>`).join('')}</div><div class="dim">${f.r?f.r+' stars. Tap again to remove.':'Tap the left half of a star for a half point.'}</div>`:''}
+ <div class="row"><button id="fix">Wrong film?</button><button id="del">Remove</button><button id="x">Close</button></div>`;
+ const upd=()=>{save();draw();open_(i)};
+ $('sn').onclick=()=>{f.seen=!f.seen;if(!f.seen)delete f.r;upd()};
+ D.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{f.r=f.r==+b.dataset.r?0:+b.dataset.r;upd()});
+ $('x').onclick=()=>D.close();
+ $('fix').onclick=()=>search(i,d.t);
+ let sure=false;$('del').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap to confirm';return}films.splice(i,1);save();draw();D.close()};
+ if(!D.open)D.showModal();
+ if(key&&f.d&&Date.now()-f.d.at>6048e5)load(f).then(()=>{save();if(D.open)open_(i)}).catch(()=>{})}
+function search(i,q=''){
+ const D=$('dlg');
+ D.innerHTML=`<h2>${i==null?'Add a film':'Pick the right film'}</h2><div class="row"><input id="sq" value="${esc(q)}" placeholder="Film title"><button id="go" style="flex:0">Search</button></div><div id="res"></div><div class="row"><button id="x">Close</button></div>`;
+ $('x').onclick=()=>D.close();
+ const go=async()=>{if(!key){$('res').textContent='Add your TMDB key first.';return}
+  try{const r=(await api('/search/movie',{query:$('sq').value})).results.slice(0,10);
+  $('res').innerHTML=r.map(m=>`<div class="row"><button data-id="${m.id}">${esc(m.title)} (${yr(m)||'?'})</button></div>`).join('')||'No results. Try the original title.';
+  $('res').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
+   const id=+b.dataset.id,m=r.find(x=>x.id==id);
+   if(i==null&&films.some(f=>f.id==id)){b.textContent='Already in your catalogue';return}
+   const f=i==null?{t:m.title,y:yr(m)}:films[i];f.id=id;delete f.d;
+   try{await load(f)}catch{}
+   if(i==null)films.push(f);save();options();draw();D.close()})}catch{$('res').textContent='Search failed. Check your connection and key.'}};
+ $('go').onclick=go;$('sq').onkeydown=e=>{if(e.key=='Enter')go()};
+ if(!D.open)D.showModal()}
+$('grid').onclick=e=>{const b=e.target.closest('.f');if(b)open_(+b.dataset.i)};
+$('tabs').onclick=e=>{if(!e.target.dataset.t)return;tab=e.target.dataset.t;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b==e.target));draw()};
+['q','dir','act','genre','dec','sort'].forEach(id=>$(id).oninput=draw);
+$('clear').onclick=()=>{['q','dir','act','genre','dec'].forEach(id=>$(id).value='');draw()};
+$('add').onclick=()=>search(null);
+$('keyb').onclick=()=>{const D=$('dlg');D.innerHTML=`<h2>Your TMDB key</h2><p>Create a free account at themoviedb.org, then go to Settings, API. Paste the API key here. It stays on this phone.</p><div class="row"><input id="k" value="${esc(key)}"></div><div class="row"><button id="ok" class="on">Save key</button><button id="x">Close</button></div>`;
+ $('ok').onclick=()=>{key=$('k').value.trim();put('tmdbKey',key);D.close();loadAll()};$('x').onclick=()=>D.close();D.showModal()};
+$('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(films)],{type:'application/json'}));a.download='film-shelf-backup.json';a.click()};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(!Array.isArray(x)||!x.every(f=>f.t))throw 0;films=x;save();options();draw()}catch{$('status').textContent='That file isn’t a Film Shelf backup.'}e.target.value=''};
+options();draw();loadAll();
+</script></body></html>
