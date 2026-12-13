@@ -31,6 +31,7 @@ dialog::backdrop{background:#000b}
 <div class="row" id="tabs"><button data-t="all" class="on">All</button><button data-t="want">Want to see</button><button data-t="seen">Seen</button><button data-t="fav">♥ Favourites</button></div>
 <div class="row"><input id="q" type="search" placeholder="Search your titles"></div>
 <div class="row"><select id="genre"></select><select id="dec"></select></div>
+<div class="row"><select id="plat" aria-label="Streaming platform"></select></div>
 <div class="row"><input id="dir" list="dirs" placeholder="Director"><input id="act" list="acts" placeholder="Actor"></div>
 <datalist id="dirs"></datalist><datalist id="acts"></datalist>
 <div class="row"><select id="sort"><option value="t">Title A–Z</option><option value="new">Newest first</option><option value="old">Oldest first</option><option value="r">My rating</option><option value="len">Shortest first</option></select><button id="clear">Clear filters</button></div>
@@ -72,25 +73,27 @@ let busy=false;
 async function loadAll(){
  if(!key){$('status').textContent='Tap “TMDB key” to load posters and film details.';return}
  if(busy)return;busy=true;
- const todo=films.filter(f=>!f.d||f.d.o==null);let n=0,fail=0;
+ const todo=films.filter(f=>!f.d||f.d.o==null||Date.now()-f.d.at>6048e5);let n=0,fail=0;
  const worker=async()=>{while(todo.length){const f=todo.shift();try{await load(f);if(!f.d)fail++}catch(e){fail++;if(e.message=='401'){todo.length=0;$('status').textContent='TMDB rejected that key. Check it and try again.';busy=false;return}}
   if(++n%20==0){save();draw();$('status').textContent=`Loading films: ${n} done`}}};
  await Promise.all([1,2,3,4,5].map(worker));
  if(!busy)return;busy=false;save();options();draw();
  if(fail)$('status').textContent=`${fail} films didn’t load. Reopen the app to retry, or tap one to fix it.`}
 const info=f=>f.d||{t:f.t,y:f.y,g:[],dir:[],cast:[],st:[],rent:[]};
+const clean=x=>x.replace(/ (basic |standard )?with ads$/i,'');
 function options(){
  const all=films.map(info),uniq=a=>[...new Set(a)].sort();
  const fill=(el,label,a,fmt=x=>x)=>{const v=el.value;el.innerHTML=`<option value="">${label}</option>`+a.map(x=>`<option value="${esc(x)}">${esc(fmt(x))}</option>`).join('');el.value=v};
  fill($('genre'),'All genres',uniq(all.flatMap(d=>d.g)));
  fill($('dec'),'All years',uniq(all.map(d=>Math.floor(d.y/10)*10)),x=>x+'s');
+ fill($('plat'),'All platforms',['*','-',...uniq(all.flatMap(d=>d.st.map(clean)))],x=>x=='*'?'On any streaming service':x=='-'?'Not streaming in Argentina':x);
  $('dirs').innerHTML=uniq(all.flatMap(d=>d.dir)).map(x=>`<option value="${esc(x)}">`).join('');
  $('acts').innerHTML=uniq(all.flatMap(d=>d.cast)).map(x=>`<option value="${esc(x)}">`).join('')}
 const poster=d=>`<div class="p">${esc(d.t)}${d.img?`<img loading="lazy" alt="" src="${IMG}w342${d.img}">`:''}</div>`;
 function matches(t){
  const has=(a,v)=>!v||a.some(x=>x.toLowerCase().includes(v.toLowerCase()));
- const g=$('genre').value,dc=$('dec').value;
- return films.map((f,i)=>({f,i,d:info(f)})).filter(({f,d})=>(t=='all'||(t=='fav'?f.fav:(t=='seen')==!!f.seen))&&has([d.t,f.t],$('q').value)&&(!g||d.g.includes(g))&&(!dc||Math.floor(d.y/10)*10==dc)&&has(d.dir,$('dir').value)&&has(d.cast,$('act').value))}
+ const pl=$('plat').value,g=$('genre').value,dc=$('dec').value;
+ return films.map((f,i)=>({f,i,d:info(f)})).filter(({f,d})=>(t=='all'||(t=='fav'?f.fav:(t=='seen')==!!f.seen))&&has([d.t,f.t],$('q').value)&&(!g||d.g.includes(g))&&(!dc||Math.floor(d.y/10)*10==dc)&&has(d.dir,$('dir').value)&&has(d.cast,$('act').value)&&(!pl||(pl=='*'?d.st.length:pl=='-'?d.at&&!d.st.length:d.st.map(clean).includes(pl))))}
 function draw(){
  const list=matches(tab),s=$('sort').value;
  list.sort((a,b)=>(s=='new'?b.d.y-a.d.y:s=='old'?a.d.y-b.d.y:s=='r'?(b.f.r||0)-(a.f.r||0):s=='len'?(a.d.len||999)-(b.d.len||999):0)||a.d.t.localeCompare(b.d.t));
@@ -122,7 +125,7 @@ function open_(i,picked){
  $('fix').onclick=()=>search(i,d.t);
  let sure=false;$('del').onclick=e=>{if(!sure){sure=true;e.target.textContent='Tap to confirm';return}films.splice(i,1);save();options();draw();D.close()};
  if(!D.open)D.showModal();
- if(key&&f.d&&Date.now()-f.d.at>6048e5)load(f).then(()=>{save();if(D.open&&shown===f)open_(i,picked)}).catch(()=>{})}
+ if(key&&f.d&&Date.now()-f.d.at>6048e5)load(f).then(()=>{save();options();if(D.open&&shown===f)open_(i,picked)}).catch(()=>{})}
 function search(i,q=''){
  const D=$('dlg');
  D.innerHTML=`<h2>${i==null?'Add a film':'Pick the right film'}</h2><div class="row"><input id="sq" value="${esc(q)}" placeholder="Film title"><button id="go" style="flex:0">Search</button></div><div id="res"></div><div class="row"><button id="x">Close</button></div>`;
@@ -140,8 +143,8 @@ function search(i,q=''){
  if(!D.open)D.showModal()}
 $('grid').onclick=e=>{const b=e.target.closest('.f');if(b)open_(+b.dataset.i)};
 $('tabs').onclick=e=>{if(!e.target.dataset.t)return;tab=e.target.dataset.t;[...$('tabs').children].forEach(b=>b.classList.toggle('on',b==e.target));draw()};
-['q','dir','act','genre','dec','sort'].forEach(id=>$(id).oninput=draw);
-$('clear').onclick=()=>{['q','dir','act','genre','dec'].forEach(id=>$(id).value='');draw()};
+['q','dir','act','genre','dec','plat','sort'].forEach(id=>$(id).oninput=draw);
+$('clear').onclick=()=>{['q','dir','act','genre','dec','plat'].forEach(id=>$(id).value='');draw()};
 $('pick').onclick=pick;
 $('add').onclick=()=>search(null);
 $('keyb').onclick=()=>{const D=$('dlg');D.innerHTML=`<h2>Your TMDB key</h2><p>Create a free account at themoviedb.org, then go to Settings, API. Paste the API key here. It stays on this phone.</p><div class="row"><input id="k" value="${esc(key)}"></div><div class="row"><button id="ok" class="on">Save key</button><button id="x">Close</button></div>`;
